@@ -201,7 +201,8 @@
       <button class="action primary" id="btnInsert">+ Thêm</button>
       <button class="action danger" id="btnDelete">✕ Xóa</button>
       <button class="action" id="btnSearch">🔍 Tìm</button>
-      <button class="action primary" id="btnMergeSkew" style="display:none;">🔗 Hợp nhất cây</button>
+      <button class="action primary" id="btnCreateTree2" style="display:none;">🌱 Tạo Cây 2</button>
+      <button class="action primary" id="btnMergeSkew" style="display:none;">🔗 Hợp nhất (1+2)</button>
       <button class="action" id="btnDecreaseKey" style="display:none;">📉 Giảm khóa</button>
       <button class="action" id="btnFindMin" style="display:none;">👁 Xem Min</button>
       <button class="action" id="btnRandom">🎲 Ngẫu nhiên</button>
@@ -223,10 +224,16 @@
   </section>
 
   <section class="canvas-wrap">
-    <svg id="treeSvg" viewBox="0 0 900 420" preserveAspectRatio="xMidYMid meet">
-      <g id="edgesLayer"></g>
-      <g id="nodesLayer"></g>
-    </svg>
+    <div style="display:flex; width:100%;">
+      <svg id="treeSvg" viewBox="0 0 900 420" preserveAspectRatio="xMidYMid meet" style="flex:1;">
+        <g id="edgesLayer"></g>
+        <g id="nodesLayer"></g>
+      </svg>
+      <svg id="treeSvg2" viewBox="0 0 900 420" preserveAspectRatio="xMidYMid meet" style="flex:1; display:none; border-left:1px dashed var(--border);">
+        <g id="edgesLayer2"></g>
+        <g id="nodesLayer2"></g>
+      </svg>
+    </div>
     <div class="log-panel" id="logPanel">
       <div class="log-line head">Nhật ký thuật toán — mỗi bước so sánh / quay / kiểm tra sẽ hiện ở đây</div>
     </div>
@@ -240,6 +247,7 @@
 let mode = 'AVL';           // 'AVL' | 'SKEW' | 'HEAP'
 let avlRoot = null;
 let skewRoot = null;
+let skewRoot2 = null;
 let heapArr = [];
 let nodeIdCounter = 1;
 
@@ -532,9 +540,6 @@ function traverseGeneric(root, order){
 
 /* ======================= LAYOUT & VẼ SVG (dùng chung cho cả 3 cây) ======================= */
 const NODE_R = 20, H_GAP = 54, V_GAP = 76, MARGIN = 50;
-const svg = document.getElementById('treeSvg');
-const edgesLayer = document.getElementById('edgesLayer');
-const nodesLayer = document.getElementById('nodesLayer');
 
 function computeLayout(root){
   let counter = 0, maxDepth = 0;
@@ -563,13 +568,11 @@ function badgeText(node){
 
 let currentRenderRoot = null; // node ảo dùng để vẽ (AVL/Skew: root thật, Heap: cây ảo build từ mảng)
 
-function render(){
-  const root = mode === 'HEAP' ? heapArrToTree(heapArr, 0) : (mode === 'AVL' ? avlRoot : skewRoot);
-  currentRenderRoot = root;
+function renderSVG(root, svgEl, edgesEl, nodesEl){
   const layout = computeLayout(root);
-  svg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
+  svgEl.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
 
-  edgesLayer.innerHTML = '';
+  edgesEl.innerHTML = '';
   function drawEdges(node){
     if (!node) return;
     if (node.left){
@@ -577,7 +580,7 @@ function render(){
       line.setAttribute('class','edge-line');
       line.setAttribute('x1', node.x); line.setAttribute('y1', node.y);
       line.setAttribute('x2', node.left.x); line.setAttribute('y2', node.left.y);
-      edgesLayer.appendChild(line);
+      edgesEl.appendChild(line);
       drawEdges(node.left);
     }
     if (node.right){
@@ -585,14 +588,14 @@ function render(){
       line.setAttribute('class','edge-line');
       line.setAttribute('x1', node.x); line.setAttribute('y1', node.y);
       line.setAttribute('x2', node.right.x); line.setAttribute('y2', node.right.y);
-      edgesLayer.appendChild(line);
+      edgesEl.appendChild(line);
       drawEdges(node.right);
     }
   }
   drawEdges(root);
 
   const existing = {};
-  Array.from(nodesLayer.children).forEach(el => existing[el.dataset.id] = el);
+  Array.from(nodesEl.children).forEach(el => existing[el.dataset.id] = el);
   const seen = new Set();
 
   function drawNodes(node){
@@ -612,7 +615,7 @@ function render(){
       badge.setAttribute('class','node-badge');
       badge.setAttribute('y', -NODE_R - 8);
       g.appendChild(circle); g.appendChild(text); g.appendChild(badge);
-      nodesLayer.appendChild(g);
+      nodesEl.appendChild(g);
     }
     g.setAttribute('transform', `translate(${node.x},${node.y})`);
     g.querySelector('circle').setAttribute('fill', nodeColor());
@@ -630,9 +633,24 @@ function render(){
   drawNodes(root);
 
   Object.keys(existing).forEach(id => { if (!seen.has(id)) existing[id].remove(); });
+  return layout;
+}
 
-  document.getElementById('statCount').textContent = layout.count;
-  document.getElementById('statHeight').textContent = mode === 'HEAP' ? heapArr.length : layout.maxDepth + (layout.count > 0 ? 1 : 0);
+function render(){
+  const root = mode === 'HEAP' ? heapArrToTree(heapArr, 0) : (mode === 'AVL' ? avlRoot : skewRoot);
+  currentRenderRoot = root;
+  
+  const layout1 = renderSVG(root, document.getElementById('treeSvg'), document.getElementById('edgesLayer'), document.getElementById('nodesLayer'));
+  
+  if (mode === 'SKEW' && skewRoot2 !== null) {
+    document.getElementById('treeSvg2').style.display = 'block';
+    renderSVG(skewRoot2, document.getElementById('treeSvg2'), document.getElementById('edgesLayer2'), document.getElementById('nodesLayer2'));
+  } else {
+    document.getElementById('treeSvg2').style.display = 'none';
+  }
+
+  document.getElementById('statCount').textContent = layout1.count;
+  document.getElementById('statHeight').textContent = mode === 'HEAP' ? heapArr.length : layout1.maxDepth + (layout1.count > 0 ? 1 : 0);
   document.getElementById('statHeightLabel').textContent = mode === 'HEAP' ? 'Kích thước mảng' : 'Chiều cao';
 }
 
@@ -673,15 +691,21 @@ document.getElementById('btnSearch').onclick = () => {
   avlSearch(avlRoot, k);
   render();
 };
-document.getElementById('btnMergeSkew').onclick = () => {
+document.getElementById('btnCreateTree2').onclick = () => {
   const str = document.getElementById('keyInput2').value;
   if (!str) return;
   const arr = str.split(',').map(x => parseInt(x.trim())).filter(x => !isNaN(x));
   if (arr.length === 0){ log('Vui lòng nhập dãy số hợp lệ (cách nhau bởi dấu phẩy)', 'warn'); return; }
-  logHead(`Dựng cây nghiêng phụ từ: [${arr.join(', ')}] và hợp nhất vào gốc`);
-  let tempRoot = null;
-  arr.forEach(k => tempRoot = skewMerge(tempRoot, { id: newId(), key: k, left: null, right: null }, true));
-  skewRoot = skewMerge(skewRoot, tempRoot, false);
+  logHead(`Đang dựng Cây 2 từ dãy số: [${arr.join(', ')}]`);
+  skewRoot2 = null;
+  arr.forEach(k => skewRoot2 = skewMerge(skewRoot2, { id: newId(), key: k, left: null, right: null }, true));
+  render();
+};
+document.getElementById('btnMergeSkew').onclick = () => {
+  if (skewRoot2 === null){ log('Vui lòng tạo Cây 2 trước khi hợp nhất!', 'warn'); return; }
+  logHead(`Hợp nhất Cây 1 và Cây 2`);
+  skewRoot = skewMerge(skewRoot, skewRoot2, false);
+  skewRoot2 = null;
   document.getElementById('keyInput2').value = '';
   render();
 };
@@ -746,6 +770,7 @@ const btnSKEW = document.getElementById('btnModeSKEW');
 const btnHEAP = document.getElementById('btnModeHEAP');
 const btnDelete = document.getElementById('btnDelete');
 const btnSearch = document.getElementById('btnSearch');
+const btnCreateTree2 = document.getElementById('btnCreateTree2');
 const btnMergeSkew = document.getElementById('btnMergeSkew');
 const btnDecreaseKey = document.getElementById('btnDecreaseKey');
 const btnFindMin = document.getElementById('btnFindMin');
@@ -762,6 +787,7 @@ function setMode(m){
   btnDelete.textContent = m === 'AVL' ? '✕ Xóa (theo khóa)' : '✕ Xóa Min';
   btnSearch.style.display = m === 'AVL' ? 'inline-block' : 'none';
   
+  btnCreateTree2.style.display = m === 'SKEW' ? 'inline-block' : 'none';
   btnMergeSkew.style.display = m === 'SKEW' ? 'inline-block' : 'none';
   btnDecreaseKey.style.display = m === 'SKEW' ? 'inline-block' : 'none';
   btnFindMin.style.display = m === 'HEAP' ? 'inline-block' : 'none';
