@@ -193,10 +193,17 @@
       <label for="keyInput">Giá trị khóa (số nguyên)</label>
       <input type="number" id="keyInput" placeholder="Ví dụ: 14">
     </div>
+    <div class="field" id="fieldKey2" style="display:none;">
+      <label for="keyInput2" id="lblKeyInput2">Giá trị phụ / Dãy số</label>
+      <input type="text" id="keyInput2" placeholder="Ví dụ: 10,20,30 hoặc Khóa mới">
+    </div>
     <div class="btn-row" id="btnRowMain">
       <button class="action primary" id="btnInsert">+ Thêm</button>
       <button class="action danger" id="btnDelete">✕ Xóa</button>
       <button class="action" id="btnSearch">🔍 Tìm</button>
+      <button class="action primary" id="btnMergeSkew" style="display:none;">🔗 Hợp nhất cây</button>
+      <button class="action" id="btnDecreaseKey" style="display:none;">📉 Giảm khóa</button>
+      <button class="action" id="btnFindMin" style="display:none;">👁 Xem Min</button>
       <button class="action" id="btnRandom">🎲 Ngẫu nhiên</button>
       <button class="action danger wide" id="btnClear">Xóa toàn bộ cây</button>
       <button class="action check wide" id="btnValidate">✅ Kiểm tra tính hợp lệ</button>
@@ -260,7 +267,7 @@ function avlRotateRight(n){
   n.left = l.right;
   l.right = n;
   avlUpdateHeight(n); avlUpdateHeight(l);
-  log(`<span class="tag">QUAY PHẢI</span> tại nút <b>${n.key}</b>`, 'rotate');
+  log(`<span class="tag">QUAY PHẢI (Zig)</span> tại nút <b>${n.key}</b>`, 'rotate');
   return l;
 }
 function avlRotateLeft(n){
@@ -268,7 +275,7 @@ function avlRotateLeft(n){
   n.right = r.left;
   r.left = n;
   avlUpdateHeight(n); avlUpdateHeight(r);
-  log(`<span class="tag">QUAY TRÁI</span> tại nút <b>${n.key}</b>`, 'rotate');
+  log(`<span class="tag">QUAY TRÁI (Zag)</span> tại nút <b>${n.key}</b>`, 'rotate');
   return r;
 }
 function avlRebalance(n){
@@ -276,18 +283,18 @@ function avlRebalance(n){
   const bf = avlBF(n);
   if (bf > 1){
     if (avlBF(n.left) < 0){
-      log(`Mất cân bằng trái - trường hợp Left-Right tại <b>${n.key}</b>`, 'warn');
+      log(`Mất cân bằng trái - trường hợp Left-Right (Zig-Zag) tại <b>${n.key}</b>`, 'warn');
       n.left = avlRotateLeft(n.left);
     } else {
-      log(`Mất cân bằng trái - trường hợp Left-Left tại <b>${n.key}</b>`, 'warn');
+      log(`Mất cân bằng trái - trường hợp Left-Left (Zig / Zig-Zig) tại <b>${n.key}</b>`, 'warn');
     }
     n = avlRotateRight(n);
   } else if (bf < -1){
     if (avlBF(n.right) > 0){
-      log(`Mất cân bằng phải - trường hợp Right-Left tại <b>${n.key}</b>`, 'warn');
+      log(`Mất cân bằng phải - trường hợp Right-Left (Zag-Zig) tại <b>${n.key}</b>`, 'warn');
       n.right = avlRotateRight(n.right);
     } else {
-      log(`Mất cân bằng phải - trường hợp Right-Right tại <b>${n.key}</b>`, 'warn');
+      log(`Mất cân bằng phải - trường hợp Right-Right (Zag / Zag-Zag) tại <b>${n.key}</b>`, 'warn');
     }
     n = avlRotateLeft(n);
   }
@@ -370,15 +377,16 @@ function avlValidate(){
   return errors;
 }
 
-/* ======================= CÂY NGHIÊNG (SKEW HEAP - MAX HEAP) ======================= */
+/* ======================= CÂY NGHIÊNG (SKEW HEAP - MIN HEAP) ======================= */
 function skewMerge(h1, h2, silent){
   if (h1 === null) return h2;
   if (h2 === null) return h1;
-  if (h1.key < h2.key){ const t = h1; h1 = h2; h2 = t; }
+  // Cây nghiêng min-heap: đổi chỗ nếu gốc h1 > h2
+  if (h1.key > h2.key){ const t = h1; h1 = h2; h2 = t; }
   const t = h1.left;
   h1.left = h1.right;
   h1.right = t;
-  if (!silent) log(`Hợp nhất: gốc <b>${h1.key}</b> lớn hơn, đổi chỗ trái/phải rồi hợp nhất tiếp`, 'rotate');
+  if (!silent) log(`Hợp nhất: gốc <b>${h1.key}</b> nhỏ hơn hoặc bằng, đổi chỗ trái/phải rồi hợp tiếp`, 'rotate');
   h1.left = skewMerge(h1.left, h2, silent);
   return h1;
 }
@@ -387,24 +395,66 @@ function skewInsert(root, key){
   log(`Tạo nút mới <b>${key}</b> rồi hợp nhất vào cây`, 'ok');
   return skewMerge(root, node);
 }
-function skewDeleteMax(root){
+function skewDeleteMin(root){
   if (root === null){
     log('Cây nghiêng rỗng!', 'warn');
     return null;
   }
-  log(`Xóa phần tử lớn nhất (gốc): <b>${root.key}</b>`, 'ok');
+  log(`Xóa phần tử nhỏ nhất (gốc): <b>${root.key}</b>`, 'ok');
   return skewMerge(root.left, root.right);
 }
 function skewValidate(){
   const errors = [];
   function walk(n){
     if (n === null) return;
-    if (n.left && n.left.key > n.key) errors.push(`Vi phạm max-heap: cha ${n.key} < con trái ${n.left.key}`);
-    if (n.right && n.right.key > n.key) errors.push(`Vi phạm max-heap: cha ${n.key} < con phải ${n.right.key}`);
+    if (n.left && n.left.key < n.key) errors.push(`Vi phạm min-heap: cha ${n.key} > con trái ${n.left.key}`);
+    if (n.right && n.right.key < n.key) errors.push(`Vi phạm min-heap: cha ${n.key} > con phải ${n.right.key}`);
     walk(n.left); walk(n.right);
   }
   walk(skewRoot);
   return errors;
+}
+function skewSearchParent(n, key, parent){
+  if (n === null) return null;
+  if (n.key === key) return { node: n, parent };
+  const l = skewSearchParent(n.left, key, n);
+  if (l) return l;
+  return skewSearchParent(n.right, key, n);
+}
+function skewCutBranch(S, pId, result){
+  if (S === null) return null;
+  if (S.id === pId) {
+    result.cutTree = S;
+    return null;
+  }
+  S.left = skewCutBranch(S.left, pId, result);
+  S.right = skewCutBranch(S.right, pId, result);
+  return S;
+}
+function skewDecreaseKey(root, oldKey, newKey){
+  if (root === null){
+    log(`Cây rỗng`, 'warn');
+    return null;
+  }
+  const found = skewSearchParent(root, oldKey, null);
+  if (!found){
+    log(`Không tìm thấy <b>${oldKey}</b> trong cây`, 'warn');
+    return root;
+  }
+  if (newKey > oldKey){
+    log(`Lỗi: Giá trị mới (${newKey}) phải nhỏ hơn giá trị cũ (${oldKey}) để Giảm khóa`, 'warn');
+    return root;
+  }
+  
+  log(`Tìm thấy nút <b>${oldKey}</b>. Cắt toàn bộ nhánh chứa nút này ra khỏi cây...`, 'rotate');
+  const result = { cutTree: null };
+  const S2 = skewCutBranch(root, found.node.id, result);
+  const S1 = result.cutTree;
+  
+  S1.key = newKey;
+  S1.flash = true;
+  log(`Đổi khóa <b>${oldKey}</b> thành <b>${newKey}</b> và hợp nhất lại nhánh đó vào cây (như code mẫu).`, 'ok');
+  return skewMerge(S1, S2, false);
 }
 
 /* ======================= CÂY THỨ TỰ BỘ PHẬN (BINARY HEAP - MIN HEAP, MẢNG) ======================= */
@@ -608,8 +658,8 @@ document.getElementById('btnDelete').onclick = () => {
     logHead(`Xóa ${k}`);
     avlRoot = avlDelete(avlRoot, k);
   } else if (mode === 'SKEW'){
-    logHead('Xóa phần tử lớn nhất (DeleteMax)');
-    skewRoot = skewDeleteMax(skewRoot);
+    logHead('Xóa phần tử nhỏ nhất (DeleteMin)');
+    skewRoot = skewDeleteMin(skewRoot);
   } else {
     logHead('Xóa phần tử nhỏ nhất (DeleteMin)');
     heapDeleteMin(heapArr);
@@ -622,6 +672,37 @@ document.getElementById('btnSearch').onclick = () => {
   logHead(`Tìm ${k}`);
   avlSearch(avlRoot, k);
   render();
+};
+document.getElementById('btnMergeSkew').onclick = () => {
+  const str = document.getElementById('keyInput2').value;
+  if (!str) return;
+  const arr = str.split(',').map(x => parseInt(x.trim())).filter(x => !isNaN(x));
+  if (arr.length === 0){ log('Vui lòng nhập dãy số hợp lệ (cách nhau bởi dấu phẩy)', 'warn'); return; }
+  logHead(`Dựng cây nghiêng phụ từ: [${arr.join(', ')}] và hợp nhất vào gốc`);
+  let tempRoot = null;
+  arr.forEach(k => tempRoot = skewMerge(tempRoot, { id: newId(), key: k, left: null, right: null }, true));
+  skewRoot = skewMerge(skewRoot, tempRoot, false);
+  document.getElementById('keyInput2').value = '';
+  render();
+};
+document.getElementById('btnDecreaseKey').onclick = () => {
+  const oldK = readKey();
+  const newKStr = document.getElementById('keyInput2').value;
+  const newK = parseInt(newKStr, 10);
+  if (oldK === null || isNaN(newK)){ log('Vui lòng nhập khóa cũ ở ô trên và khóa mới ở ô dưới', 'warn'); return; }
+  logHead(`Giảm khóa ${oldK} → ${newK}`);
+  skewRoot = skewDecreaseKey(skewRoot, oldK, newK);
+  document.getElementById('keyInput2').value = '';
+  render();
+};
+document.getElementById('btnFindMin').onclick = () => {
+  if (heapArr.length === 0){ log('Hàng ưu tiên rỗng!', 'warn'); return; }
+  logHead(`Tìm Min (FindMin)`);
+  log(`Phần tử nhỏ nhất hiện tại là: <b>${heapArr[0]}</b>`, 'ok');
+  const rootNode = document.querySelector('.node-group[data-id="h0"]');
+  if (rootNode){
+    rootNode.classList.remove('flash'); void rootNode.offsetWidth; rootNode.classList.add('flash');
+  }
 };
 document.getElementById('btnClear').onclick = () => {
   if (mode === 'AVL') avlRoot = null;
@@ -665,6 +746,12 @@ const btnSKEW = document.getElementById('btnModeSKEW');
 const btnHEAP = document.getElementById('btnModeHEAP');
 const btnDelete = document.getElementById('btnDelete');
 const btnSearch = document.getElementById('btnSearch');
+const btnMergeSkew = document.getElementById('btnMergeSkew');
+const btnDecreaseKey = document.getElementById('btnDecreaseKey');
+const btnFindMin = document.getElementById('btnFindMin');
+const fieldKey2 = document.getElementById('fieldKey2');
+const lblKeyInput2 = document.getElementById('lblKeyInput2');
+const inputKey2 = document.getElementById('keyInput2');
 
 function setMode(m){
   mode = m;
@@ -672,12 +759,21 @@ function setMode(m){
   btnSKEW.classList.toggle('active-SKEW', m === 'SKEW');
   btnHEAP.classList.toggle('active-HEAP', m === 'HEAP');
 
-  // Cay AVL: xoa theo khoa + co tim kiem. Skew/Heap: xoa la DeleteMax/DeleteMin, khong tim kiem.
-  btnDelete.textContent = m === 'AVL' ? '✕ Xóa (theo khóa)' : (m === 'SKEW' ? '✕ Xóa Max' : '✕ Xóa Min');
+  btnDelete.textContent = m === 'AVL' ? '✕ Xóa (theo khóa)' : '✕ Xóa Min';
   btnSearch.style.display = m === 'AVL' ? 'inline-block' : 'none';
+  
+  btnMergeSkew.style.display = m === 'SKEW' ? 'inline-block' : 'none';
+  btnDecreaseKey.style.display = m === 'SKEW' ? 'inline-block' : 'none';
+  btnFindMin.style.display = m === 'HEAP' ? 'inline-block' : 'none';
+  
+  fieldKey2.style.display = m === 'SKEW' ? 'block' : 'none';
+  if (m === 'SKEW'){
+    lblKeyInput2.textContent = 'Dãy số (cách nhau bởi phẩy) / Khóa mới';
+    inputKey2.placeholder = 'Ví dụ: 10,20,30 (Hợp nhất) hoặc 5 (Giảm khóa)';
+  }
 
   const label = m === 'AVL' ? 'Cây nhị phân tìm kiếm cân bằng (AVL)'
-              : m === 'SKEW' ? 'Cây nghiêng (Skew Heap - max-heap)'
+              : m === 'SKEW' ? 'Cây nghiêng (Skew Heap - min-heap)'
               : 'Cây thứ tự bộ phận (Binary Heap - min-heap, cài bằng mảng)';
   logHead(`Chuyển chế độ: ${label}`);
   render();
