@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trình mô phỏng Cây AVL / Cây nghiêng / Cây thứ tự bộ phận</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0f14;
+    --surface:#121822;
+    --surface-2:#1a2230;
+    --border:#242e3d;
+    --text:#e8edf4;
+    --muted:#8b98ab;
+    --avl:#3fb1ce;
+    --skew:#ff9f43;
+    --heap:#8f8cff;
+    --warn:#ff9f43;
+    --danger:#ff5c7a;
+    --ok:#4ade80;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(1100px 600px at 15% -10%, rgba(63,177,206,0.10), transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, rgba(143,140,255,0.10), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+  }
+  header{
+    padding:24px 32px 16px;
+    border-bottom:1px solid var(--border);
+    display:flex;align-items:center;justify-content:space-between;
+    flex-wrap:wrap;gap:14px;
+  }
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand .dot{
+    width:14px;height:14px;border-radius:3px;
+    background:linear-gradient(135deg,var(--avl),var(--heap));
+    transform:rotate(45deg);
+  }
+  .brand h1{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:19px;font-weight:700;margin:0;letter-spacing:.2px;
+  }
+  .brand p{margin:2px 0 0;font-size:12px;color:var(--muted);}
+  .mode-switch{
+    display:flex;background:var(--surface);border:1px solid var(--border);
+    border-radius:999px;padding:4px;gap:4px;flex-wrap:wrap;
+  }
+  .mode-switch button{
+    border:none;background:transparent;color:var(--muted);
+    font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:12.5px;
+    padding:8px 16px;border-radius:999px;cursor:pointer;transition:.2s;
+  }
+  .mode-switch button.active-AVL{background:var(--avl);color:#04222c;}
+  .mode-switch button.active-SKEW{background:var(--skew);color:#2c1400;}
+  .mode-switch button.active-HEAP{background:var(--heap);color:#0d0a2e;}
+
+  main{
+    display:grid;
+    grid-template-columns:290px 1fr;
+    gap:20px;
+    padding:22px 32px 32px;
+    max-width:1400px;margin:0 auto;
+  }
+  .panel{
+    background:var(--surface);border:1px solid var(--border);
+    border-radius:var(--radius);padding:18px;
+  }
+  .panel h2{
+    font-family:'Space Grotesk',sans-serif;
+    font-size:12px;text-transform:uppercase;letter-spacing:1.2px;
+    color:var(--muted);margin:0 0 14px;
+  }
+  .field{margin-bottom:14px;}
+  .field label{display:block;font-size:12px;color:var(--muted);margin-bottom:6px;}
+  input[type=number]{
+    width:100%;background:var(--surface-2);border:1px solid var(--border);
+    color:var(--text);padding:10px 12px;border-radius:8px;font-size:14px;
+    font-family:'JetBrains Mono',monospace;
+  }
+  input:focus{outline:2px solid var(--avl);outline-offset:1px;}
+  .btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px;}
+  button.action{
+    border:1px solid var(--border);background:var(--surface-2);color:var(--text);
+    padding:10px 8px;border-radius:8px;font-size:12.5px;font-weight:600;
+    cursor:pointer;transition:.15s;font-family:'Inter',sans-serif;
+  }
+  button.action:hover{transform:translateY(-1px);border-color:var(--avl);}
+  button.action:active{transform:translateY(0);}
+  button.primary{background:var(--avl);color:#04222c;border-color:var(--avl);}
+  button.danger{background:transparent;color:var(--danger);border-color:var(--danger);}
+  button.wide{grid-column:1 / -1;}
+  button.check{background:var(--ok);color:#04220f;border-color:var(--ok);}
+
+  .traversal-row{display:flex;gap:8px;margin-top:4px;flex-wrap:wrap;}
+  .traversal-row button{
+    flex:1;min-width:60px;
+    border:1px solid var(--border);background:var(--surface-2);color:var(--muted);
+    padding:8px 6px;border-radius:8px;font-size:11.5px;cursor:pointer;font-family:'JetBrains Mono',monospace;
+  }
+  .traversal-row button:hover{color:var(--text);border-color:var(--heap);}
+
+  .stats{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .stat{flex:1;min-width:70px;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;padding:10px;text-align:center;}
+  .stat b{display:block;font-family:'Space Grotesk',sans-serif;font-size:17px;}
+  .stat span{font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;}
+
+  .canvas-wrap{
+    background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+    display:flex;flex-direction:column;overflow:hidden;
+  }
+  #treeSvg{width:100%;height:420px;display:block;}
+  .node-group{transition:transform .5s cubic-bezier(.2,.8,.2,1);}
+  .edge-line{stroke:#33415a;stroke-width:2;transition:.3s;}
+  .node-label{
+    font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;
+    fill:#04141c;text-anchor:middle;dominant-baseline:central;pointer-events:none;
+  }
+  .node-badge{
+    font-family:'JetBrains Mono',monospace;font-size:9px;fill:var(--muted);
+    text-anchor:middle;pointer-events:none;
+  }
+  .node-badge-err{fill:var(--danger);font-weight:700;}
+  .flash circle.node-circle{animation:pulseRing 1s ease-out;}
+  @keyframes pulseRing{
+    0%{filter:drop-shadow(0 0 0px var(--warn));}
+    30%{filter:drop-shadow(0 0 10px var(--warn));}
+    100%{filter:drop-shadow(0 0 0px transparent);}
+  }
+  .empty-hint{
+    flex:1;display:flex;align-items:center;justify-content:center;
+    color:var(--muted);font-size:13.5px;text-align:center;padding:20px;
+  }
+
+  .log-panel{
+    border-top:1px solid var(--border);
+    background:#080b10;
+    height:180px;overflow-y:auto;
+    padding:12px 16px;
+    font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.7;
+  }
+  .log-panel::-webkit-scrollbar{width:8px;}
+  .log-panel::-webkit-scrollbar-thumb{background:var(--surface-2);border-radius:4px;}
+  .log-line{color:var(--muted);white-space:pre-wrap;}
+  .log-line .tag{color:var(--avl);font-weight:700;}
+  .log-line.rotate .tag{color:var(--warn);}
+  .log-line.warn .tag{color:var(--danger);}
+  .log-line.ok .tag{color:var(--ok);}
+  .log-line.head{color:var(--text);font-weight:700;margin-top:6px;}
+  .log-line.check-ok{color:var(--ok);}
+  .log-line.check-fail{color:var(--danger);}
+
+  footer{
+    text-align:center;color:var(--muted);font-size:11px;
+    padding:16px;border-top:1px solid var(--border);
+  }
+
+  @media(max-width:880px){
+    main{grid-template-columns:1fr;}
+    #treeSvg{height:340px;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="dot"></div>
+    <div>
+      <h1>Trình mô phỏng Cây AVL · Cây nghiêng · Cây thứ tự bộ phận</h1>
+      <p>Thêm · Xóa · Kiểm tra tính hợp lệ theo thời gian thực</p>
+    </div>
+  </div>
+  <div class="mode-switch">
+    <button id="btnModeAVL" class="active-AVL">Cây AVL</button>
+    <button id="btnModeSKEW">Cây nghiêng</button>
+    <button id="btnModeHEAP">Thứ tự bộ phận</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2>Điều khiển</h2>
+    <div class="field">
+      <label for="keyInput">Giá trị khóa (số nguyên)</label>
+      <input type="number" id="keyInput" placeholder="Ví dụ: 14">
+    </div>
+    <div class="btn-row" id="btnRowMain">
+      <button class="action primary" id="btnInsert">+ Thêm</button>
+      <button class="action danger" id="btnDelete">✕ Xóa</button>
+      <button class="action" id="btnSearch">🔍 Tìm</button>
+      <button class="action" id="btnRandom">🎲 Ngẫu nhiên</button>
+      <button class="action danger wide" id="btnClear">Xóa toàn bộ cây</button>
+      <button class="action check wide" id="btnValidate">✅ Kiểm tra tính hợp lệ</button>
+    </div>
+
+    <h2 style="margin-top:22px;">Duyệt cây</h2>
+    <div class="traversal-row">
+      <button id="btnNLR">NLR</button>
+      <button id="btnLNR">LNR</button>
+      <button id="btnLRN">LRN</button>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b id="statCount">0</b><span>Số nút</span></div>
+      <div class="stat"><b id="statHeight">0</b><span id="statHeightLabel">Chiều cao</span></div>
+    </div>
+  </section>
+
+  <section class="canvas-wrap">
+    <svg id="treeSvg" viewBox="0 0 900 420" preserveAspectRatio="xMidYMid meet">
+      <g id="edgesLayer"></g>
+      <g id="nodesLayer"></g>
+    </svg>
+    <div class="log-panel" id="logPanel">
+      <div class="log-line head">Nhật ký thuật toán — mỗi bước so sánh / quay / kiểm tra sẽ hiện ở đây</div>
+    </div>
+  </section>
+</main>
+
+<footer>Cây AVL: xóa thay bằng phần tử lớn nhất bên trái · Cây nghiêng: max-heap qua Merge · Thứ tự bộ phận: min-heap mảng (shiftUp/shiftDown)</footer>
+
+<script>
+/* ======================= TRẠNG THÁI CHUNG ======================= */
+let mode = 'AVL';           // 'AVL' | 'SKEW' | 'HEAP'
+let avlRoot = null;
+let skewRoot = null;
+let heapArr = [];
+let nodeIdCounter = 1;
+
+function newId(){ return 'n' + (nodeIdCounter++); }
+
+function log(msg, cls){
+  const panel = document.getElementById('logPanel');
+  const div = document.createElement('div');
+  div.className = 'log-line' + (cls ? ' ' + cls : '');
+  div.innerHTML = msg;
+  panel.appendChild(div);
+  panel.scrollTop = panel.scrollHeight;
+}
+function logHead(msg){
+  log(`<span class="tag">▸</span> ${msg}`, 'head');
+}
+
+/* ======================= CÂY AVL ======================= */
+function avlHeight(n){ return n ? n.height : 0; }
+function avlBF(n){ return n ? avlHeight(n.left) - avlHeight(n.right) : 0; }
+function avlUpdateHeight(n){ n.height = 1 + Math.max(avlHeight(n.left), avlHeight(n.right)); }
+
+function avlRotateRight(n){
+  const l = n.left;
+  n.left = l.right;
+  l.right = n;
+  avlUpdateHeight(n); avlUpdateHeight(l);
+  log(`<span class="tag">QUAY PHẢI</span> tại nút <b>${n.key}</b>`, 'rotate');
+  return l;
+}
+function avlRotateLeft(n){
+  const r = n.right;
+  n.right = r.left;
+  r.left = n;
+  avlUpdateHeight(n); avlUpdateHeight(r);
+  log(`<span class="tag">QUAY TRÁI</span> tại nút <b>${n.key}</b>`, 'rotate');
+  return r;
+}
+function avlRebalance(n){
+  avlUpdateHeight(n);
+  const bf = avlBF(n);
+  if (bf > 1){
+    if (avlBF(n.left) < 0){
+      log(`Mất cân bằng trái - trường hợp Left-Right tại <b>${n.key}</b>`, 'warn');
+      n.left = avlRotateLeft(n.left);
+    } else {
+      log(`Mất cân bằng trái - trường hợp Left-Left tại <b>${n.key}</b>`, 'warn');
+    }
+    n = avlRotateRight(n);
+  } else if (bf < -1){
+    if (avlBF(n.right) > 0){
+      log(`Mất cân bằng phải - trường hợp Right-Left tại <b>${n.key}</b>`, 'warn');
+      n.right = avlRotateRight(n.right);
+    } else {
+      log(`Mất cân bằng phải - trường hợp Right-Right tại <b>${n.key}</b>`, 'warn');
+    }
+    n = avlRotateLeft(n);
+  }
+  return n;
+}
+function avlInsert(n, key){
+  if (n === null){
+    log(`Tạo nút mới <b>${key}</b>`, 'ok');
+    return { id: newId(), key, left: null, right: null, height: 1, flash: true };
+  }
+  if (key === n.key){
+    log(`Khóa <b>${key}</b> đã tồn tại → không thêm`, 'warn');
+    return n;
+  }
+  if (key < n.key){
+    log(`${key} &lt; ${n.key} → đi trái`);
+    n.left = avlInsert(n.left, key);
+  } else {
+    log(`${key} &gt; ${n.key} → đi phải`);
+    n.right = avlInsert(n.right, key);
+  }
+  return avlRebalance(n);
+}
+function avlMinNode(n){ while (n.left !== null) n = n.left; return n; }
+function avlDelete(n, key){
+  if (n === null){
+    log(`Không tìm thấy <b>${key}</b> trong cây`, 'warn');
+    return null;
+  }
+  if (key < n.key){
+    log(`${key} &lt; ${n.key} → đi trái`);
+    n.left = avlDelete(n.left, key);
+  } else if (key > n.key){
+    log(`${key} &gt; ${n.key} → đi phải`);
+    n.right = avlDelete(n.right, key);
+  } else {
+    log(`Tìm thấy nút <b>${key}</b>`, 'ok');
+    if (n.left === null || n.right === null){
+      const temp = n.left ? n.left : n.right;
+      log(temp ? `Chỉ có 1 con → thay bằng con (${temp.key})` : `Là lá → xóa trực tiếp`);
+      n = temp;
+    } else {
+      let temp = n.left;
+      while (temp.right !== null) temp = temp.right;
+      log(`Có đủ 2 con → thay bằng phần tử lớn nhất bên trái: <b>${temp.key}</b>`);
+      n.key = temp.key;
+      n.left = avlDelete(n.left, temp.key);
+    }
+  }
+  if (n !== null) n = avlRebalance(n);
+  return n;
+}
+function avlSearch(n, key){
+  let steps = 0;
+  while (n !== null){
+    steps++;
+    if (key === n.key){
+      log(`<span class="tag">THẤY</span> Tìm thấy <b>${key}</b> sau ${steps} bước`, 'ok');
+      n.flash = true;
+      return true;
+    }
+    n = key < n.key ? n.left : n.right;
+  }
+  log(`<span class="tag">KHÔNG THẤY</span> Không tìm thấy <b>${key}</b>`, 'warn');
+  return false;
+}
+function avlValidate(){
+  const errors = [];
+  function walk(n, lo, hi){
+    if (n === null) return;
+    if (n.key <= lo || n.key >= hi) errors.push(`Nút ${n.key} vi phạm tính chất BST (khoảng cho phép: (${lo}, ${hi}))`);
+    const bf = avlBF(n);
+    if (Math.abs(bf) > 1) errors.push(`Nút ${n.key} mất cân bằng: BF = ${bf}`);
+    const h = 1 + Math.max(avlHeight(n.left), avlHeight(n.right));
+    if (h !== n.height) errors.push(`Nút ${n.key} sai chiều cao lưu trữ: lưu=${n.height}, thực=${h}`);
+    walk(n.left, lo, n.key);
+    walk(n.right, n.key, hi);
+  }
+  walk(avlRoot, -Infinity, Infinity);
+  return errors;
+}
+
+/* ======================= CÂY NGHIÊNG (SKEW HEAP - MAX HEAP) ======================= */
+function skewMerge(h1, h2, silent){
+  if (h1 === null) return h2;
+  if (h2 === null) return h1;
+  if (h1.key < h2.key){ const t = h1; h1 = h2; h2 = t; }
+  const t = h1.left;
+  h1.left = h1.right;
+  h1.right = t;
+  if (!silent) log(`Hợp nhất: gốc <b>${h1.key}</b> lớn hơn, đổi chỗ trái/phải rồi hợp nhất tiếp`, 'rotate');
+  h1.left = skewMerge(h1.left, h2, silent);
+  return h1;
+}
+function skewInsert(root, key){
+  const node = { id: newId(), key, left: null, right: null, flash: true };
+  log(`Tạo nút mới <b>${key}</b> rồi hợp nhất vào cây`, 'ok');
+  return skewMerge(root, node);
+}
+function skewDeleteMax(root){
+  if (root === null){
+    log('Cây nghiêng rỗng!', 'warn');
+    return null;
+  }
+  log(`Xóa phần tử lớn nhất (gốc): <b>${root.key}</b>`, 'ok');
+  return skewMerge(root.left, root.right);
+}
+function skewValidate(){
+  const errors = [];
+  function walk(n){
+    if (n === null) return;
+    if (n.left && n.left.key > n.key) errors.push(`Vi phạm max-heap: cha ${n.key} < con trái ${n.left.key}`);
+    if (n.right && n.right.key > n.key) errors.push(`Vi phạm max-heap: cha ${n.key} < con phải ${n.right.key}`);
+    walk(n.left); walk(n.right);
+  }
+  walk(skewRoot);
+  return errors;
+}
+
+/* ======================= CÂY THỨ TỰ BỘ PHẬN (BINARY HEAP - MIN HEAP, MẢNG) ======================= */
+function heapParent(i){ return Math.floor((i - 1) / 2); }
+function heapLeft(i){ return 2 * i + 1; }
+function heapRight(i){ return 2 * i + 2; }
+function heapShiftUp(arr, i){
+  while (i > 0){
+    const p = heapParent(i);
+    if (arr[i] < arr[p]){
+      log(`${arr[i]} &lt; cha (${arr[p]}) → hoán vị và đi lên`, 'rotate');
+      [arr[i], arr[p]] = [arr[p], arr[i]];
+      i = p;
+    } else break;
+  }
+}
+function heapShiftDown(arr, i){
+  const n = arr.length;
+  while (true){
+    const l = heapLeft(i), r = heapRight(i);
+    let smallest = i;
+    if (l < n && arr[l] < arr[smallest]) smallest = l;
+    if (r < n && arr[r] < arr[smallest]) smallest = r;
+    if (smallest === i) break;
+    log(`Hoán vị ${arr[i]} với con nhỏ hơn (${arr[smallest]}) rồi đi xuống`, 'rotate');
+    [arr[i], arr[smallest]] = [arr[smallest], arr[i]];
+    i = smallest;
+  }
+}
+function heapInsert(arr, key){
+  arr.push(key);
+  log(`Thêm <b>${key}</b> vào cuối mảng, vị trí ${arr.length - 1}`, 'ok');
+  heapShiftUp(arr, arr.length - 1);
+}
+function heapDeleteMin(arr){
+  if (arr.length === 0){ log('Hàng ưu tiên rỗng!', 'warn'); return; }
+  log(`Xóa phần tử nhỏ nhất (gốc): <b>${arr[0]}</b>`, 'ok');
+  arr[0] = arr[arr.length - 1];
+  arr.pop();
+  if (arr.length > 0) heapShiftDown(arr, 0);
+}
+function heapValidate(){
+  const errors = [];
+  const n = heapArr.length;
+  for (let i = 0; i < n; i++){
+    const l = heapLeft(i), r = heapRight(i);
+    if (l < n && heapArr[i] > heapArr[l]) errors.push(`Vi phạm min-heap: vị trí ${i} (${heapArr[i]}) > con trái vị trí ${l} (${heapArr[l]})`);
+    if (r < n && heapArr[i] > heapArr[r]) errors.push(`Vi phạm min-heap: vị trí ${i} (${heapArr[i]}) > con phải vị trí ${r} (${heapArr[r]})`);
+  }
+  return errors;
+}
+// Chuyển mảng heap thành cây node ảo để vẽ (dùng lại bộ máy vẽ cây chung)
+function heapArrToTree(arr, idx){
+  if (idx >= arr.length) return null;
+  return {
+    id: 'h' + idx,
+    key: arr[idx],
+    left: heapArrToTree(arr, heapLeft(idx)),
+    right: heapArrToTree(arr, heapRight(idx))
+  };
+}
+
+/* ======================= DUYỆT CÂY DÙNG CHUNG ======================= */
+function traverseGeneric(root, order){
+  const out = [];
+  function nlr(n){ if(!n) return; out.push(n.key); nlr(n.left); nlr(n.right); }
+  function lnr(n){ if(!n) return; lnr(n.left); out.push(n.key); lnr(n.right); }
+  function lrn(n){ if(!n) return; lrn(n.left); lrn(n.right); out.push(n.key); }
+  if (order === 'NLR') nlr(root);
+  if (order === 'LNR') lnr(root);
+  if (order === 'LRN') lrn(root);
+  logHead(`Duyệt ${order}`);
+  log(out.length ? out.join('  →  ') : '(cây rỗng)');
+}
+
+/* ======================= LAYOUT & VẼ SVG (dùng chung cho cả 3 cây) ======================= */
+const NODE_R = 20, H_GAP = 54, V_GAP = 76, MARGIN = 50;
+const svg = document.getElementById('treeSvg');
+const edgesLayer = document.getElementById('edgesLayer');
+const nodesLayer = document.getElementById('nodesLayer');
+
+function computeLayout(root){
+  let counter = 0, maxDepth = 0;
+  function walk(node, depth){
+    if (!node) return;
+    walk(node.left, depth + 1);
+    node.x = MARGIN + counter * H_GAP;
+    node.y = MARGIN + depth * V_GAP;
+    counter++;
+    maxDepth = Math.max(maxDepth, depth);
+    walk(node.right, depth + 1);
+  }
+  walk(root, 0);
+  return { width: Math.max(counter * H_GAP + MARGIN * 2, 300), height: maxDepth * V_GAP + MARGIN * 2 + 30, count: counter, maxDepth };
+}
+
+function nodeColor(){
+  if (mode === 'AVL') return 'var(--avl)';
+  if (mode === 'SKEW') return 'var(--skew)';
+  return 'var(--heap)';
+}
+function badgeText(node){
+  if (mode === 'AVL') return `h=${node.height} BF=${avlBF(node)}`;
+  return '';
+}
+
+let currentRenderRoot = null; // node ảo dùng để vẽ (AVL/Skew: root thật, Heap: cây ảo build từ mảng)
+
+function render(){
+  const root = mode === 'HEAP' ? heapArrToTree(heapArr, 0) : (mode === 'AVL' ? avlRoot : skewRoot);
+  currentRenderRoot = root;
+  const layout = computeLayout(root);
+  svg.setAttribute('viewBox', `0 0 ${layout.width} ${layout.height}`);
+
+  edgesLayer.innerHTML = '';
+  function drawEdges(node){
+    if (!node) return;
+    if (node.left){
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('class','edge-line');
+      line.setAttribute('x1', node.x); line.setAttribute('y1', node.y);
+      line.setAttribute('x2', node.left.x); line.setAttribute('y2', node.left.y);
+      edgesLayer.appendChild(line);
+      drawEdges(node.left);
+    }
+    if (node.right){
+      const line = document.createElementNS('http://www.w3.org/2000/svg','line');
+      line.setAttribute('class','edge-line');
+      line.setAttribute('x1', node.x); line.setAttribute('y1', node.y);
+      line.setAttribute('x2', node.right.x); line.setAttribute('y2', node.right.y);
+      edgesLayer.appendChild(line);
+      drawEdges(node.right);
+    }
+  }
+  drawEdges(root);
+
+  const existing = {};
+  Array.from(nodesLayer.children).forEach(el => existing[el.dataset.id] = el);
+  const seen = new Set();
+
+  function drawNodes(node){
+    if (!node) return;
+    seen.add(node.id);
+    let g = existing[node.id];
+    if (!g){
+      g = document.createElementNS('http://www.w3.org/2000/svg','g');
+      g.setAttribute('class','node-group');
+      g.dataset.id = node.id;
+      const circle = document.createElementNS('http://www.w3.org/2000/svg','circle');
+      circle.setAttribute('class','node-circle');
+      circle.setAttribute('r', NODE_R);
+      const text = document.createElementNS('http://www.w3.org/2000/svg','text');
+      text.setAttribute('class','node-label');
+      const badge = document.createElementNS('http://www.w3.org/2000/svg','text');
+      badge.setAttribute('class','node-badge');
+      badge.setAttribute('y', -NODE_R - 8);
+      g.appendChild(circle); g.appendChild(text); g.appendChild(badge);
+      nodesLayer.appendChild(g);
+    }
+    g.setAttribute('transform', `translate(${node.x},${node.y})`);
+    g.querySelector('circle').setAttribute('fill', nodeColor());
+    g.querySelector('text.node-label').textContent = node.key;
+    g.querySelector('text.node-badge').textContent = badgeText(node);
+
+    if (node.flash){
+      g.classList.remove('flash'); void g.offsetWidth; g.classList.add('flash');
+      node.flash = false;
+      setTimeout(() => g.classList.remove('flash'), 1000);
+    }
+    drawNodes(node.left);
+    drawNodes(node.right);
+  }
+  drawNodes(root);
+
+  Object.keys(existing).forEach(id => { if (!seen.has(id)) existing[id].remove(); });
+
+  document.getElementById('statCount').textContent = layout.count;
+  document.getElementById('statHeight').textContent = mode === 'HEAP' ? heapArr.length : layout.maxDepth + (layout.count > 0 ? 1 : 0);
+  document.getElementById('statHeightLabel').textContent = mode === 'HEAP' ? 'Kích thước mảng' : 'Chiều cao';
+}
+
+/* ======================= XỬ LÝ SỰ KIỆN GIAO DIỆN ======================= */
+const keyInput = document.getElementById('keyInput');
+function readKey(){
+  const v = parseInt(keyInput.value, 10);
+  if (isNaN(v)){ log('Vui lòng nhập một số nguyên hợp lệ', 'warn'); return null; }
+  return v;
+}
+
+document.getElementById('btnInsert').onclick = () => {
+  const k = readKey(); if (k === null) return;
+  logHead(`Thêm ${k}`);
+  if (mode === 'AVL') avlRoot = avlInsert(avlRoot, k);
+  else if (mode === 'SKEW') skewRoot = skewInsert(skewRoot, k);
+  else heapInsert(heapArr, k);
+  render(); keyInput.value=''; keyInput.focus();
+};
+document.getElementById('btnDelete').onclick = () => {
+  if (mode === 'AVL'){
+    const k = readKey(); if (k === null) return;
+    logHead(`Xóa ${k}`);
+    avlRoot = avlDelete(avlRoot, k);
+  } else if (mode === 'SKEW'){
+    logHead('Xóa phần tử lớn nhất (DeleteMax)');
+    skewRoot = skewDeleteMax(skewRoot);
+  } else {
+    logHead('Xóa phần tử nhỏ nhất (DeleteMin)');
+    heapDeleteMin(heapArr);
+  }
+  render(); keyInput.value='';
+};
+document.getElementById('btnSearch').onclick = () => {
+  if (mode !== 'AVL'){ log('Chỉ hỗ trợ tìm kiếm trực tiếp trên cây AVL (BST)', 'warn'); return; }
+  const k = readKey(); if (k === null) return;
+  logHead(`Tìm ${k}`);
+  avlSearch(avlRoot, k);
+  render();
+};
+document.getElementById('btnClear').onclick = () => {
+  if (mode === 'AVL') avlRoot = null;
+  else if (mode === 'SKEW') skewRoot = null;
+  else heapArr = [];
+  logHead('Đã xóa toàn bộ cây');
+  render();
+};
+document.getElementById('btnRandom').onclick = () => {
+  const n = 8;
+  const pool = new Set();
+  while (pool.size < n) pool.add(Math.floor(Math.random() * 90) + 1);
+  logHead(`Sinh ngẫu nhiên ${n} khóa và thêm lần lượt`);
+  if (mode === 'AVL'){ avlRoot = null; [...pool].forEach(k => avlRoot = avlInsert(avlRoot, k)); }
+  else if (mode === 'SKEW'){ skewRoot = null; [...pool].forEach(k => skewRoot = skewInsert(skewRoot, k)); }
+  else { heapArr = []; [...pool].forEach(k => heapInsert(heapArr, k)); }
+  render();
+};
+document.getElementById('btnValidate').onclick = () => {
+  logHead('Kiểm tra tính hợp lệ');
+  let errors = [];
+  if (mode === 'AVL') errors = avlValidate();
+  else if (mode === 'SKEW') errors = skewValidate();
+  else errors = heapValidate();
+
+  if (errors.length === 0){
+    log(`<span class="tag">✅ HỢP LỆ</span> Cây thỏa mãn đầy đủ tính chất`, 'check-ok');
+  } else {
+    errors.forEach(e => log(`<span class="tag">❌</span> ${e}`, 'check-fail'));
+  }
+};
+document.getElementById('btnNLR').onclick = () => traverseGeneric(currentRenderRoot, 'NLR');
+document.getElementById('btnLNR').onclick = () => traverseGeneric(currentRenderRoot, 'LNR');
+document.getElementById('btnLRN').onclick = () => traverseGeneric(currentRenderRoot, 'LRN');
+
+keyInput.addEventListener('keydown', e => { if (e.key === 'Enter') document.getElementById('btnInsert').click(); });
+
+/* ======================= CHUYỂN CHẾ ĐỘ ======================= */
+const btnAVL = document.getElementById('btnModeAVL');
+const btnSKEW = document.getElementById('btnModeSKEW');
+const btnHEAP = document.getElementById('btnModeHEAP');
+const btnDelete = document.getElementById('btnDelete');
+const btnSearch = document.getElementById('btnSearch');
+
+function setMode(m){
+  mode = m;
+  btnAVL.classList.toggle('active-AVL', m === 'AVL');
+  btnSKEW.classList.toggle('active-SKEW', m === 'SKEW');
+  btnHEAP.classList.toggle('active-HEAP', m === 'HEAP');
+
+  // Cay AVL: xoa theo khoa + co tim kiem. Skew/Heap: xoa la DeleteMax/DeleteMin, khong tim kiem.
+  btnDelete.textContent = m === 'AVL' ? '✕ Xóa (theo khóa)' : (m === 'SKEW' ? '✕ Xóa Max' : '✕ Xóa Min');
+  btnSearch.style.display = m === 'AVL' ? 'inline-block' : 'none';
+
+  const label = m === 'AVL' ? 'Cây nhị phân tìm kiếm cân bằng (AVL)'
+              : m === 'SKEW' ? 'Cây nghiêng (Skew Heap - max-heap)'
+              : 'Cây thứ tự bộ phận (Binary Heap - min-heap, cài bằng mảng)';
+  logHead(`Chuyển chế độ: ${label}`);
+  render();
+}
+btnAVL.onclick = () => setMode('AVL');
+btnSKEW.onclick = () => setMode('SKEW');
+btnHEAP.onclick = () => setMode('HEAP');
+
+/* ======================= KHỞI TẠO ======================= */
+setMode('AVL');
+</script>
+</body>
+</html>
